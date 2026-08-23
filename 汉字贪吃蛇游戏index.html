@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>贪吃蛇（I级别）</title>
+<style>
+  :root {
+    --bg:#f7fbff; --panel:#ffffff; --text:#183153; --muted:#68809a;
+    --green:#35b36b; --yellow:#f4ba3b; --red:#ed5d5d; --blue:#4d8df7;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:"PingFang SC","Microsoft YaHei",Arial,sans-serif;
+    background:linear-gradient(135deg,#eaf7ff,#fff8e8); color:var(--text);
+    min-height:100vh; display:flex; justify-content:center; padding:20px;
+  }
+  .app{width:min(100%,1100px)}
+  h1{text-align:center;margin:4px 0 12px;font-size:clamp(28px,4vw,46px)}
+  .topbar{
+    background:var(--panel); border-radius:22px; padding:15px 18px;
+    display:grid; grid-template-columns:repeat(5,1fr); gap:10px;
+    box-shadow:0 8px 24px rgba(40,75,110,.10);
+  }
+  .stat{text-align:center;padding:8px;border-radius:14px;background:#f5f9ff}
+  .stat b{display:block;font-size:22px;margin-top:3px}
+  .prompt{
+    margin:14px 0; background:#fff; border-radius:22px; padding:14px 18px;
+    text-align:center; box-shadow:0 8px 24px rgba(40,75,110,.08);
+  }
+  .prompt small{color:var(--muted);font-size:15px}
+  #pinyin{font-size:clamp(34px,5vw,56px);font-weight:800;color:#245fcb;letter-spacing:1px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
+  select,button{
+    border:0;border-radius:13px;padding:10px 14px;font-size:16px;font-weight:700;
+    cursor:pointer;background:#edf4ff;color:#234;
+  }
+  button.primary{background:var(--blue);color:#fff}
+  #gameWrap{
+    position:relative; width:100%; aspect-ratio:16/9; min-height:390px;
+    background:#fdfefe; border:5px solid #dcecff; border-radius:24px;
+    overflow:hidden; box-shadow:0 12px 30px rgba(40,75,110,.12);
+  }
+  canvas{width:100%;height:100%;display:block}
+  .mobile-pad{display:none;justify-content:center;margin-top:14px}
+  .pad{
+    display:grid;grid-template-columns:64px 64px 64px;grid-template-rows:58px 58px 58px;gap:5px
+  }
+  .pad button{font-size:26px;padding:0;background:#fff;box-shadow:0 4px 14px rgba(40,75,110,.12)}
+  .pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+  .overlay{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(18,40,70,.52);z-index:5;padding:20px
+  }
+  .overlay.show{display:flex}
+  .card{
+    background:white;border-radius:26px;padding:28px;max-width:520px;width:92%;
+    text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.2)
+  }
+  .card .emoji{font-size:70px}.card h2{font-size:36px;margin:8px}
+  .card p{font-size:20px;color:#53677c}
+  .coin{
+    position:absolute;top:-40px;font-size:28px;z-index:10;animation:fall linear forwards
+  }
+  @keyframes fall{to{transform:translateY(120vh) rotate(720deg);opacity:.9}}
+  @media(max-width:760px){
+    .topbar{grid-template-columns:repeat(2,1fr)}
+    .mobile-pad{display:flex}
+    #gameWrap{min-height:420px;aspect-ratio:auto;height:55vh}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🐍 贪吃蛇（I级别）</h1>
+
+  <div class="topbar">
+    <div class="stat">分数<b id="score">0</b></div>
+    <div class="stat">级别<b id="level">🟢 Level 1</b></div>
+    <div class="stat">蛇长<b id="length">3</b></div>
+    <div class="stat">目标<b id="targetScore">100</b></div>
+    <div class="stat">正确率<b id="accuracy">—</b></div>
+  </div>
+
+  <div class="prompt">
+    <small>找到和这个拼音匹配的汉字 / 词语</small>
+    <div id="pinyin">tè bié</div>
+    <div class="controls">
+      <label>速度：
+        <select id="speed">
+          <option value="440">🐢 特别慢</option>
+          <option value="340" selected>🌱 慢</option>
+          <option value="245">🙂 普通</option>
+          <option value="175">⚡ 快</option>
+        </select>
+      </label>
+      <button id="pauseBtn">⏸ 暂停</button>
+      <button id="restartBtn">🔄 重新开始</button>
+    </div>
+  </div>
+
+  <div id="gameWrap">
+    <canvas id="game"></canvas>
+    <div id="overlay" class="overlay">
+      <div class="card">
+        <div class="emoji" id="overlayEmoji">🎉</div>
+        <h2 id="overlayTitle">升级啦！</h2>
+        <p id="overlayText"></p>
+        <button class="primary" id="continueBtn">继续挑战</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mobile-pad">
+    <div class="pad">
+      <button class="up" data-dir="up">⬆️</button>
+      <button class="left" data-dir="left">⬅️</button>
+      <button class="down" data-dir="down">⬇️</button>
+      <button class="right" data-dir="right">➡️</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 词库：以后只需要替换这里 =====
+const WORDS = [
+  {py:"tè bié", hz:"特别"},
+  {py:"zhǎng de", hz:"长得"},
+  {py:"yī yàng", hz:"一样"},
+  {py:"cān jiā", hz:"参加"},
+  {py:"yī zhí", hz:"一直"},
+  {py:"lǎo hǔ", hz:"老虎"},
+  {py:"tiào wǔ", hz:"跳舞"},
+  {py:"jiā yóu", hz:"加油"},
+  {py:"qíng rén jié", hz:"情人节"},
+  {py:"měi wèi de", hz:"美味的"},
+  {py:"mì mì", hz:"秘密"},
+  {py:"xīn xíng", hz:"心形"},
+  {py:"kǎ piàn", hz:"卡片"},
+  {py:"xī wàng", hz:"希望"},
+  {py:"děng bù jí", hz:"等不及"},
+  {py:"yàng zi", hz:"样子"},
+  {py:"miàn fěn", hz:"面粉"},
+  {py:"luàn qī bā zāo", hz:"乱七八糟"},
+  {py:"zuì hǎo de", hz:"最好的"},
+  {py:"jiǎo zi", hz:"饺子"},
+  {py:"xiàng", hz:"像"},
+  {py:"zhǔn bèi", hz:"准备"},
+  {py:"bāng", hz:"帮"},
+  {py:"guì", hz:"贵"},
+  {py:"pián yi", hz:"便宜"},
+  {py:"shàng wǎng", hz:"上网"},
+  {py:"jì lù", hz:"记录"},
+  {py:"lǐ wù", hz:"礼物"},
+  {py:"zhǐ", hz:"纸"},
+  {py:"bǐ", hz:"笔"}
+];
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const wrap = document.getElementById("gameWrap");
+
+let cols=24, rows=14, cell=40;
+let snake, dir, nextDir, items, current, score, level, totalAnswers, correctAnswers;
+let timer=null, paused=false, locked=false;
+
+function resize(){
+  const r=wrap.getBoundingClientRect();
+  canvas.width=Math.floor(r.width*devicePixelRatio);
+  canvas.height=Math.floor(r.height*devicePixelRatio);
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  cell=Math.min(r.width/cols,r.height/rows);
+  draw();
+}
+window.addEventListener("resize",resize);
+
+function init(){
+  score=0; level=1; totalAnswers=0; correctAnswers=0;
+  snake=[{x:5,y:7},{x:4,y:7},{x:3,y:7}];
+  dir={x:1,y:0}; nextDir={x:1,y:0}; paused=false; locked=false;
+  document.getElementById("pauseBtn").textContent="⏸ 暂停";
+  newRound();
+  updateUI();
+  startLoop();
+}
+
+function randomFreeCell(extra=[]){
+  let p, guard=0;
+  do{
+    p={x:Math.floor(Math.random()*cols), y:Math.floor(Math.random()*rows)};
+    guard++;
+  }while((snake.some(s=>s.x===p.x&&s.y===p.y)||extra.some(e=>e.x===p.x&&e.y===p.y))&&guard<500);
+  return p;
+}
+
+function newRound(){
+  current=WORDS[Math.floor(Math.random()*WORDS.length)];
+  const wrong=WORDS.filter(w=>w.hz!==current.hz).sort(()=>Math.random()-.5).slice(0,5);
+  const choices=[current,...wrong].sort(()=>Math.random()-.5);
+  items=[];
+  choices.forEach(w=>{
+    const p=randomFreeCell(items);
+    items.push({...p, word:w});
+  });
+  document.getElementById("pinyin").textContent=current.py;
+}
+
+function startLoop(){
+  if(timer) clearInterval(timer);
+  timer=setInterval(tick,Number(document.getElementById("speed").value));
+}
+
+function tick(){
+  if(paused||locked) return;
+  dir=nextDir;
+  const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+
+  // 穿墙：从另一侧出来，更适合低龄学生
+  if(head.x<0) head.x=cols-1;
+  if(head.x>=cols) head.x=0;
+  if(head.y<0) head.y=rows-1;
+  if(head.y>=rows) head.y=0;
+
+  if(snake.some((s,i)=>i>0&&s.x===head.x&&s.y===head.y)){
+    // 撞到自己时不结束，只短暂停顿并继续，降低挫败感
+    return;
+  }
+
+  snake.unshift(head);
+
+  const hitIndex=items.findIndex(it=>it.x===head.x&&it.y===head.y);
+  if(hitIndex>=0){
+    totalAnswers++;
+    const hit=items[hitIndex];
+    if(hit.word.hz===current.hz){
+      correctAnswers++;
+      score+=10;
+      flash("+10 ✅",head.x,head.y);
+      checkProgress();
+      if(score<300) newRound();
+      // 正确：不 pop，蛇永久增长
+    }else{
+      flash("再试一次 ❌",head.x,head.y);
+      snake.pop(); // 错误不增长，也不扣分
+      // 把错误选项换位置，目标不变
+      const p=randomFreeCell(items.filter((_,i)=>i!==hitIndex));
+      items[hitIndex]={...p,word:hit.word};
+    }
+  }else{
+    snake.pop();
+  }
+  updateUI();
+  draw();
+}
+
+let flashes=[];
+function flash(text,x,y){
+  flashes.push({text,x,y,t:Date.now()});
+  setTimeout(()=>{flashes=flashes.filter(f=>Date.now()-f.t<800);draw()},850);
+}
+
+function checkProgress(){
+  if(score===100){
+    level=2; showCelebration("🌟","进入 Level 2！","太棒了！分数和蛇的长度都会继续累积。");
+  }else if(score===200){
+    level=3; showCelebration("🚀","进入 Level 3！","最后一关！继续找到正确的汉字吧！");
+  }else if(score>=300){
+    showCelebration("🏆","你赢了！","300 分！你完成了全部汉字挑战！",true);
+    coinRain();
+  }
+}
+
+function showCelebration(emoji,title,text,win=false){
+  locked=true;
+  document.getElementById("overlayEmoji").textContent=emoji;
+  document.getElementById("overlayTitle").textContent=title;
+  document.getElementById("overlayText").textContent=text;
+  document.getElementById("continueBtn").textContent=win?"🔄 再玩一次":"▶️ 继续挑战";
+  document.getElementById("continueBtn").dataset.win=win?"1":"0";
+  document.getElementById("overlay").classList.add("show");
+}
+
+function coinRain(){
+  for(let i=0;i<60;i++){
+    setTimeout(()=>{
+      const c=document.createElement("div");
+      c.className="coin"; c.textContent=Math.random()>.3?"🪙":"✨";
+      c.style.left=Math.random()*100+"vw";
+      c.style.animationDuration=(1.8+Math.random()*2.2)+"s";
+      document.body.appendChild(c);
+      setTimeout(()=>c.remove(),4500);
+    },i*45);
+  }
+}
+
+function updateUI(){
+  document.getElementById("score").textContent=score;
+  document.getElementById("length").textContent=snake.length;
+  document.getElementById("level").textContent=
+    level===1?"🟢 Level 1":level===2?"🟡 Level 2":"🔴 Level 3";
+  document.getElementById("targetScore").textContent=level===1?100:level===2?200:300;
+  document.getElementById("accuracy").textContent=
+    totalAnswers?Math.round(correctAnswers/totalAnswers*100)+"%":"—";
+}
+
+function roundedRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.roundRect(x,y,w,h,r);
+}
+
+function draw(){
+  if(!canvas.width) return;
+  const W=wrap.clientWidth,H=wrap.clientHeight;
+  ctx.clearRect(0,0,W,H);
+
+  // subtle grid
+  ctx.strokeStyle="#edf4fa";ctx.lineWidth=1;
+  for(let x=0;x<=cols;x++){ctx.beginPath();ctx.moveTo(x*cell,0);ctx.lineTo(x*cell,H);ctx.stroke();}
+  for(let y=0;y<=rows;y++){ctx.beginPath();ctx.moveTo(0,y*cell);ctx.lineTo(W,y*cell);ctx.stroke();}
+
+  // answer tiles
+  items?.forEach(it=>{
+    const x=it.x*cell+2,y=it.y*cell+2,s=cell-4;
+    ctx.fillStyle="#fff7cf";
+    roundedRect(x,y,s,s,9);ctx.fill();
+    ctx.strokeStyle="#f0c54f";ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle="#2b3542";
+    const len=it.word.hz.length;
+    ctx.font=`700 ${Math.max(12,Math.min(21,s/(len*.9)))}px "KaiTi","STKaiti","Microsoft YaHei"`;
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(it.word.hz,x+s/2,y+s/2);
+  });
+
+  // snake
+  snake?.forEach((s,i)=>{
+    const x=s.x*cell+3,y=s.y*cell+3,z=cell-6;
+    ctx.fillStyle=i===0?"#23995a":"#57c87d";
+    roundedRect(x,y,z,z,Math.max(7,z*.22));ctx.fill();
+    if(i===0){
+      ctx.fillStyle="#fff";
+      const ex=x+z*.28, ey=y+z*.34, gap=z*.44;
+      ctx.beginPath();ctx.arc(ex,ey,Math.max(2,z*.07),0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.arc(ex+gap,ey,Math.max(2,z*.07),0,Math.PI*2);ctx.fill();
+    }
+  });
+
+  flashes.forEach(f=>{
+    const age=(Date.now()-f.t)/800;
+    ctx.globalAlpha=Math.max(0,1-age);
+    ctx.fillStyle=f.text.includes("+10")?"#178b4c":"#d44848";
+    ctx.font='800 18px "Microsoft YaHei"';
+    ctx.textAlign="center";
+    ctx.fillText(f.text,f.x*cell+cell/2,f.y*cell-8-age*22);
+    ctx.globalAlpha=1;
+  });
+}
+
+function setDirection(name){
+  let d={};
+  if(name==="up")d={x:0,y:-1};
+  if(name==="down")d={x:0,y:1};
+  if(name==="left")d={x:-1,y:0};
+  if(name==="right")d={x:1,y:0};
+  if(d.x===-dir.x&&d.y===-dir.y)return;
+  nextDir=d;
+}
+
+document.addEventListener("keydown",e=>{
+  const map={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",
+             w:"up",s:"down",a:"left",d:"right",W:"up",S:"down",A:"left",D:"right"};
+  if(map[e.key]){e.preventDefault();setDirection(map[e.key]);}
+  if(e.key===" "){e.preventDefault();togglePause();}
+});
+document.querySelectorAll(".pad button").forEach(b=>b.addEventListener("click",()=>setDirection(b.dataset.dir)));
+document.getElementById("speed").addEventListener("change",startLoop);
+document.getElementById("pauseBtn").addEventListener("click",togglePause);
+function togglePause(){
+  paused=!paused;
+  document.getElementById("pauseBtn").textContent=paused?"▶️ 继续":"⏸ 暂停";
+}
+document.getElementById("restartBtn").addEventListener("click",init);
+document.getElementById("continueBtn").addEventListener("click",()=>{
+  const win=document.getElementById("continueBtn").dataset.win==="1";
+  document.getElementById("overlay").classList.remove("show");
+  locked=false;
+  if(win) init();
+});
+resize();
+init();
+</script>
+</body>
+</html>
